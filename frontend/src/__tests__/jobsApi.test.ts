@@ -1,0 +1,162 @@
+import { vi } from "vitest";
+import { fetchJobs } from "../api/jobsApi";
+import { ApiError } from "../errors/ApiError";
+
+const responseBody = {
+    "data": [
+        {
+            "id": "6330a6d1-26b1-4744-84df-3f118a632740",
+            "title": "Test Title 6b070d612e537",
+            "company": "JobTracker Company",
+            "status": "DRAFT",
+            "salary_max": null,
+            "created_at": "2026-11-25T16:31:29+00:00",
+            "idempotency_key": "f336d1cb-cf3b-42c1-9ddc-cbdaa043c217"
+        },
+        {
+            "id": "319375ed-e0aa-4f00-a22e-901e5a67ccff",
+            "title": "Test Title 6b070d61353df",
+            "company": "JobTracker Company",
+            "status": "DRAFT",
+            "salary_max": 5000,
+            "created_at": "2026-11-25T16:31:29+00:00",
+            "idempotency_key": "7aee639f-605f-47ed-bae9-d8ff528ae1d4"
+        }
+    ],
+    "next_cursor": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMS0yNSAxNjozMToyOS4wMDAwMDAiLCJpZCI6IjMxOTM3NWVkLWUwYWEtNGYwMC1hMjJlLTkwMWU1YTY3Y2NmZiJ9"
+};
+
+function mockFetch(status: number, body: object = {}) {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({
+        status,
+        ok: status >= 200 && status < 300,
+        json: () => Promise.resolve(body),
+    }));
+}
+
+describe('jobsApi', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('should call jobs endpoint correctly without params', async () => {
+        mockFetch(200, responseBody);
+        const result = await fetchJobs();
+
+        expect(globalThis.fetch).toHaveBeenCalledWith('/api/v1/jobs');
+        expect(result).toEqual(responseBody);
+    });
+
+    it('should call jobs endpoint with valid params', async () => {
+        mockFetch(200, responseBody);
+        const result = await fetchJobs({ limit: 2, status: 'APPLIED', cursor: 'eyJjcmVhdGVkX2F0IjoiMjAyNi0xMS0yNSAxNjozMToyOS4wMDAwMDAiLCJpZCI6IjMxOTM3NWVkLWUwYWEtNGYwMC1hMjJlLTkwMWU1YTY3Y2NmZiJ9' });
+
+        expect(globalThis.fetch).toHaveBeenCalledWith('/api/v1/jobs?status=APPLIED&limit=2&cursor=eyJjcmVhdGVkX2F0IjoiMjAyNi0xMS0yNSAxNjozMToyOS4wMDAwMDAiLCJpZCI6IjMxOTM3NWVkLWUwYWEtNGYwMC1hMjJlLTkwMWU1YTY3Y2NmZiJ9');
+        expect(result).toEqual(responseBody);
+    });
+
+    it('should call jobs endpoint with only limit param', async () => {
+        mockFetch(200, responseBody);
+        const result = await fetchJobs({ limit: 2 });
+
+        expect(globalThis.fetch).toHaveBeenCalledWith('/api/v1/jobs?limit=2');
+        expect(result).toEqual(responseBody);
+    });
+
+    it('should call jobs endpoint with limit equals to 0 param', async () => {
+        mockFetch(200, responseBody);
+        const result = await fetchJobs({ limit: 0 });
+
+        expect(globalThis.fetch).toHaveBeenCalledWith('/api/v1/jobs?limit=0');
+        expect(result).toEqual(responseBody);
+    });
+
+    it('should call jobs endpoint with only status param', async () => {
+        mockFetch(200, responseBody);
+        const result = await fetchJobs({ status: 'DRAFT' });
+
+        expect(globalThis.fetch).toHaveBeenCalledWith('/api/v1/jobs?status=DRAFT');
+        expect(result).toEqual(responseBody);
+    });
+
+    it('should call jobs endpoint with only cursor param', async () => {
+        mockFetch(200, responseBody);
+        const result = await fetchJobs({ cursor: 'eyJjcmVhdGVkX2F0IjoiMjAyNi0xMS0yNSAxNjozMToyOS4wMDAwMDAiLCJpZCI6IjMxOTM3NWVkLWUwYWEtNGYwMC1hMjJlLTkwMWU1YTY3Y2NmZiJ9' });
+
+        expect(globalThis.fetch).toHaveBeenCalledWith('/api/v1/jobs?cursor=eyJjcmVhdGVkX2F0IjoiMjAyNi0xMS0yNSAxNjozMToyOS4wMDAwMDAiLCJpZCI6IjMxOTM3NWVkLWUwYWEtNGYwMC1hMjJlLTkwMWU1YTY3Y2NmZiJ9');
+        expect(result).toEqual(responseBody);
+    });
+
+    it('should call jobs endpoint with limit and status params', async () => {
+        mockFetch(200, responseBody);
+        const result = await fetchJobs({ limit: 2, status: 'OFFER' });
+
+        expect(globalThis.fetch).toHaveBeenCalledWith('/api/v1/jobs?status=OFFER&limit=2');
+        expect(result).toEqual(responseBody);
+    });
+
+    it('should call jobs endpoint with limit and cursor params', async () => {
+        mockFetch(200, responseBody);
+        const result = await fetchJobs({ limit: 2, cursor: 'eyJjcmVhdGVkX2F0IjoiMjAyNi0xMS0yNSAxNjozMToyOS4wMDAwMDAiLCJpZCI6IjMxOTM3NWVkLWUwYWEtNGYwMC1hMjJlLTkwMWU1YTY3Y2NmZiJ9' });
+
+        expect(globalThis.fetch).toHaveBeenCalledWith('/api/v1/jobs?limit=2&cursor=eyJjcmVhdGVkX2F0IjoiMjAyNi0xMS0yNSAxNjozMToyOS4wMDAwMDAiLCJpZCI6IjMxOTM3NWVkLWUwYWEtNGYwMC1hMjJlLTkwMWU1YTY3Y2NmZiJ9');
+        expect(result).toEqual(responseBody);
+    });
+
+    it('should call jobs endpoint with status and cursor params', async () => {
+        mockFetch(200, responseBody);
+        const result = await fetchJobs({ status: 'INTERVIEWING', cursor: 'eyJjcmVhdGVkX2F0IjoiMjAyNi0xMS0yNSAxNjozMToyOS4wMDAwMDAiLCJpZCI6IjMxOTM3NWVkLWUwYWEtNGYwMC1hMjJlLTkwMWU1YTY3Y2NmZiJ9' });
+
+        expect(globalThis.fetch).toHaveBeenCalledWith('/api/v1/jobs?status=INTERVIEWING&cursor=eyJjcmVhdGVkX2F0IjoiMjAyNi0xMS0yNSAxNjozMToyOS4wMDAwMDAiLCJpZCI6IjMxOTM3NWVkLWUwYWEtNGYwMC1hMjJlLTkwMWU1YTY3Y2NmZiJ9');
+        expect(result).toEqual(responseBody);
+    });
+
+    it('should throw an error when code is not 200', async () => {
+        mockFetch(500, { code: 500, message: 'Internal server error' });
+
+        try {
+            await fetchJobs();
+            expect.unreachable();
+        } catch (e) {
+            expect(e).toBeInstanceOf(ApiError);
+            expect((e as ApiError).body).toEqual({
+                code: 500,
+                message: 'Internal server error',
+            });
+        }
+    });
+
+    it('should throw ApiError with fallback message when body is not JSON', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({
+            status: 502,
+            ok: false,
+            json: () => Promise.reject(new SyntaxError('Unexpected token < in JSON')),
+        }));
+
+        try {
+            await fetchJobs();
+            expect.unreachable();
+        } catch (e) {
+            expect((e as ApiError).body).toEqual({
+                code: 502,
+                message: 'Invalid error response',
+            });
+        }
+    });
+
+    it('should throw ApiError on network failure', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(
+            new TypeError('Failed to fetch')
+        ));
+
+        try {
+            await fetchJobs();
+            expect.unreachable();
+        } catch (e) {
+            expect((e as ApiError).body).toEqual({
+                code: 0,
+                message: 'Network error',
+            });
+        }
+    });
+});

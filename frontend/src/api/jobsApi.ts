@@ -1,0 +1,30 @@
+import type { ApiErrorResponse, GetJobsParams, JobListResponse } from "../types/job";
+import { ApiError } from "../errors/ApiError";
+
+export async function fetchJobs(params?: GetJobsParams): Promise<JobListResponse> {
+    const searchParams = new URLSearchParams();
+    if (params?.status) searchParams.set('status', params.status);
+    if (params?.limit !== undefined) searchParams.set('limit', String(params.limit));
+    if (params?.cursor) searchParams.set('cursor', params.cursor);
+
+    let res: Response;
+    try {
+        const qs = searchParams.toString();
+        const url = qs ? `/api/v1/jobs?${qs}` : '/api/v1/jobs';
+        res = await fetch(url);
+    } catch {
+        throw new ApiError({ code: 0, message: 'Network error' });
+    }
+
+    if (res.status !== 200) {
+        let error: ApiErrorResponse;
+        try {
+            error = await res.json();
+        } catch {
+            error = { code: res.status, message: 'Invalid error response' }
+        }
+        throw new ApiError(error);
+    }
+
+    return await res.json() as Promise<JobListResponse>;
+}
