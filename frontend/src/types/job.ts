@@ -1,6 +1,6 @@
 export type JobStatus = 'DRAFT' | 'APPLIED' | 'INTERVIEWING' | 'REJECTED' | 'OFFER';
 
-export type Job = {
+export interface Job {
     readonly id: string,
     readonly title: string,
     readonly company: string,
@@ -10,18 +10,18 @@ export type Job = {
     readonly created_at: string
 }
 
-export type JobListResponse = {
+export interface JobListResponse {
     readonly data: readonly Job[],
     readonly next_cursor: string | null
 }
 
-export type GetJobsParams = {
+export interface GetJobsParams {
     readonly status?: JobStatus,
     readonly limit?: number,
     readonly cursor?: string
 }
 
-export type ApiErrorResponse = {
+export interface ApiErrorResponse {
     readonly code: number,
     readonly message?: string
 }

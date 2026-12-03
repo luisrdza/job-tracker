@@ -4,20 +4,22 @@ import { fetchJobs } from "../api/jobsApi";
 import { ApiError } from "../errors/ApiError";
 
 type StatusList = JobStatus | 'All statuses';
-type JobApiStatus = 'loading' | 'error' | 'empty' | 'success';
+type ApiStatus =
+    | { readonly status: 'loading'; }
+    | { readonly status: 'error'; readonly error: ApiErrorResponse }
+    | { readonly status: 'empty'; }
+    | { readonly status: 'success'; readonly jobs: JobListResponse }
+
 const jobStatuses: readonly JobStatus[] = ['DRAFT', 'APPLIED', 'INTERVIEWING', 'REJECTED', 'OFFER'];
 
 const JobList = () => {
-    const [jobs, setJobs] = useState<JobListResponse | null>(null);
-    const [error, setError] = useState<ApiErrorResponse | null>(null);
-    const [jobApiStatus, setJobApiStatus] = useState<JobApiStatus>('loading');
+    const [jobApiStatus, setJobApiStatus] = useState<ApiStatus>({ status: 'loading' });
     const [statusOption, setStatusOption] = useState<StatusList>('All statuses');
     const [cursor, setCursor] = useState<string | undefined>(undefined);
-    const [nextCursor, setNextCursor] = useState<string | undefined>(undefined);
 
     useEffect(() => {
         let mounted = true;
-        setJobApiStatus('loading');
+        setJobApiStatus({ status: 'loading' });
 
         async function loadJobs() {
             try {
@@ -29,21 +31,14 @@ const JobList = () => {
 
                 const res = await fetchJobs(params);
                 if (!mounted) return;
-                setJobs(prev => prev && cursor
-                    ? { ...prev, data: [...prev.data, ...res.data] }
-                    : res
-                );
-                setNextCursor(res.next_cursor ?? undefined);
-                setJobApiStatus(res.data.length === 0 ? 'empty' : 'success');
+                setJobApiStatus(res.data.length === 0 ? { status: 'empty' } : { status: 'success', jobs: res });
             } catch (err) {
                 if (!mounted) return;
                 if (err instanceof ApiError) {
-                    setError({ code: err.body.code, message: err.body.message });
+                    setJobApiStatus({ status: 'error', error: err.body });
                 } else {
-                    setError({ code: 0, message: "Something went wrong" });
+                    setJobApiStatus({ status: 'error', error: { code: 0, message: "Something went wrong" } });
                 }
-                setNextCursor(undefined);
-                setJobApiStatus('error');
             }
         }
 
@@ -54,12 +49,12 @@ const JobList = () => {
     }, [statusOption, cursor]);
 
     const handleBtnClick = () => {
-        if (nextCursor !== undefined) {
-            setCursor(nextCursor);
+        if (jobApiStatus.status === 'success' && jobApiStatus.jobs.next_cursor !== null) {
+            setCursor(jobApiStatus.jobs.next_cursor);
         }
     };
 
-    const btnDisabled = nextCursor === undefined || jobApiStatus === 'loading';
+    const btnDisabled = jobApiStatus.status !== 'success' || jobApiStatus.jobs.next_cursor === null;
 
     return (
         <>
@@ -69,7 +64,6 @@ const JobList = () => {
                     onChange={(e) => {
                         setStatusOption(e.target.value as StatusList);
                         setCursor(undefined);
-                        setNextCursor(undefined);
                     }}>
                     <option value="All statuses">All statuses</option>
                     {jobStatuses.map((status, i) => (
@@ -82,8 +76,8 @@ const JobList = () => {
                 onClick={handleBtnClick}>
                 Load More
             </button>
-            {jobApiStatus === 'error' && (
-                <div role="alert">{error?.message ?? 'Error fetching jobs'}</div>
+            {jobApiStatus.status === 'error' && (
+                <div role="alert">{jobApiStatus.error.message ?? 'Error fetching jobs'}</div>
             )}
             <table>
                 <thead>
@@ -95,10 +89,10 @@ const JobList = () => {
                     </tr>
                 </thead>
                 <tbody>
-                    {jobApiStatus === 'loading' && (<tr><td colSpan={4}>Loading jobs...</td></tr>)}
-                    {jobApiStatus === 'empty' && (<tr><td colSpan={4}>No jobs found.</td></tr>)}
-                    {jobApiStatus === 'success' && (
-                        jobs?.data.map((job) => (
+                    {jobApiStatus.status === 'loading' && (<tr><td colSpan={4}>Loading jobs...</td></tr>)}
+                    {jobApiStatus.status === 'empty' && (<tr><td colSpan={4}>No jobs found.</td></tr>)}
+                    {jobApiStatus.status === 'success' && (
+                        jobApiStatus.jobs.data.map((job) => (
                             <tr key={job.id}>
                                 <td>{job.title}</td>
                                 <td>{job.company}</td>
