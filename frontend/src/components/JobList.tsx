@@ -19,7 +19,9 @@ const JobList = () => {
 
     useEffect(() => {
         let mounted = true;
-        setJobApiStatus({ status: 'loading' });
+        if (cursor === undefined) {
+            setJobApiStatus({ status: 'loading' });
+        }
 
         async function loadJobs() {
             try {
@@ -31,7 +33,24 @@ const JobList = () => {
 
                 const res = await fetchJobs(params);
                 if (!mounted) return;
-                setJobApiStatus(res.data.length === 0 ? { status: 'empty' } : { status: 'success', jobs: res });
+                if (res.data.length === 0 && cursor === undefined) {
+                    setJobApiStatus({ status: 'empty' });
+                } else {
+                    setJobApiStatus(prev => prev.status === 'success' && cursor !== undefined ? (
+                        {
+                            ...prev,
+                            jobs: {
+                                ...prev.jobs,
+                                data: [...prev.jobs.data, ...res.data],
+                                next_cursor: res.next_cursor
+                            },
+                            status: 'success',
+                        }) : ({
+                            jobs: res,
+                            status: 'success',
+                        })
+                    );
+                }
             } catch (err) {
                 if (!mounted) return;
                 if (err instanceof ApiError) {

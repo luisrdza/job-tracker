@@ -104,4 +104,53 @@ describe("JobList", () => {
         const alert = await screen.findByRole("alert");
         expect(alert).toHaveTextContent("Internal server error");
     });
-});   
+
+    it("accumulates records across pages with cursor and resets it when the filter changes", async () => {
+        mockFetchJobs
+            .mockResolvedValueOnce({
+                data: [{ id: "1", title: "Job A", company: "Co", status: "DRAFT", salary_max: 30000, idempotency_key: 'uuid-structure-1', created_at: '2026-11-30 13:00:00' }],
+                next_cursor: "cursor123",
+            })
+            .mockResolvedValueOnce({
+                data: [{ id: "2", title: "Job B", company: "Co2", status: "DRAFT", salary_max: 40000, idempotency_key: 'uuid-structure-2', created_at: '2026-11-30 13:00:00' }],
+                next_cursor: "cursor1234",
+            })
+            .mockResolvedValueOnce({
+                data: [{ id: "3", title: "Job C", company: "Co3", status: "DRAFT", salary_max: 50000, idempotency_key: 'uuid-structure-3', created_at: '2026-11-30 13:00:00' }],
+                next_cursor: null,
+            })
+            .mockResolvedValueOnce({
+                data: [{ id: "4", title: "Job D", company: "Co3", status: "APPLIED", salary_max: 50000, idempotency_key: 'uuid-structure-4', created_at: '2026-11-30 13:00:00' }],
+                next_cursor: null,
+            });
+
+        render(<JobList />);
+        await screen.findByText("Job A");
+        expect(screen.queryByText("Job B")).not.toBeInTheDocument();
+        expect(screen.queryByText("Job C")).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Load More" }));
+        await screen.findByText("Job A");
+        await screen.findByText("Job B");
+        expect(screen.queryByText("Job C")).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Load More" }));
+        await screen.findByText("Job A");
+        await screen.findByText("Job B");
+        await screen.findByText("Job C");
+
+        const secondCall = mockFetchJobs.mock.calls[1][0];
+        expect(secondCall).toMatchObject({ limit: 10, cursor: "cursor123" });
+        expect(secondCall).not.toHaveProperty("status");
+
+        fireEvent.change(screen.getByRole("combobox"), { target: { value: "APPLIED" } });
+        await screen.findByText("Job D");
+        expect(screen.queryByText("Job A")).not.toBeInTheDocument();
+        expect(screen.queryByText("Job B")).not.toBeInTheDocument();
+        expect(screen.queryByText("Job C")).not.toBeInTheDocument();
+
+        const thirdCall = mockFetchJobs.mock.calls[3][0];
+        expect(thirdCall).toMatchObject({ limit: 10, status: "APPLIED" });
+        expect(thirdCall).not.toHaveProperty("cursor");
+    });
+});
