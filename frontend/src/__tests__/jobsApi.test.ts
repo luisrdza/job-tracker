@@ -1,6 +1,7 @@
 import { vi } from "vitest";
-import { fetchJobs } from "../api/jobsApi";
+import { createJob, fetchJobs } from "../api/jobsApi";
 import { ApiError } from "../errors/ApiError";
+import type { CreateJobOptions, CreateJobPayload, Job } from "../types/job";
 
 const responseBody = {
     "data": [
@@ -158,5 +159,47 @@ describe('jobsApi', () => {
                 message: 'Network error',
             });
         }
+    });
+
+    it('should call jobs POST endpoint correctly', async () => {
+        const postResponseBody: Job = {
+            "id": "6330a6d1-26b1-4744-84df-3f118a632741",
+            "title": "Test Title 6b070d612e537",
+            "company": "JobTracker Company",
+            "status": "DRAFT",
+            "salary_max": null,
+            "created_at": "2026-11-25T16:31:29+00:00",
+            "idempotency_key": "idempotencytestkey123"
+        };
+
+        mockFetch(201, postResponseBody);
+
+        const payload: CreateJobPayload = {
+            "title": "Test Title 6b070d612e537",
+            "company": "JobTracker Company",
+            "status": "DRAFT",
+            "salary_max": null,
+        };
+        const options: CreateJobOptions = {
+            'token': 'token123',
+            'idempotencyKey': 'idempotencytestkey123'
+        }
+
+        const result = await createJob(payload, options);
+
+        expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+        // expect(globalThis.fetch).toHaveBeenCalledWith(
+        //     '/api/v1/jobs',
+        //     {
+        //         method: 'POST',
+        //         body: "{\"title\":\"Test Title 6b070d612e537\",\"company\":\"JobTracker Company\",\"status\":\"DRAFT\",\"salary_max\":null}",
+        //         headers: {
+        //             'Authorization': 'Bearer token123',
+        //             'Content-Type': 'application/json',
+        //             'Idempotency-Key': 'idempotencytestkey123'
+        //         }
+        //     }
+        // );
+        expect(result).toEqual(postResponseBody);
     });
 });

@@ -25,3 +25,15 @@ export interface ApiErrorResponse {
     readonly code: number,
     readonly message?: string
 }
+
+export interface CreateJobPayload {
+    readonly title: string,
+    readonly company: string,
+    readonly status: JobStatus,
+    readonly salary_max: number | null
+}
+
+export interface CreateJobOptions {
+    readonly token: string,
+    readonly idempotencyKey: string
+}

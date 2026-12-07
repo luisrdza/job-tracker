@@ -1,4 +1,4 @@
-import type { ApiErrorResponse, GetJobsParams, JobListResponse } from "../types/job";
+import type { ApiErrorResponse, CreateJobOptions, CreateJobPayload, GetJobsParams, Job, JobListResponse } from "../types/job";
 import { ApiError } from "../errors/ApiError";
 
 export async function fetchJobs(params?: GetJobsParams): Promise<JobListResponse> {
@@ -27,4 +27,33 @@ export async function fetchJobs(params?: GetJobsParams): Promise<JobListResponse
     }
 
     return await res.json() as Promise<JobListResponse>;
+}
+
+export async function createJob(payload: CreateJobPayload, options: CreateJobOptions): Promise<Job> {
+    let res: Response;
+    try {
+        res = await fetch('/api/v1/jobs', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${options.token}`,
+                'Idempotency-Key': options.idempotencyKey,
+            },
+            body: JSON.stringify(payload)
+        });
+    } catch {
+        throw new ApiError({ code: 0, message: 'Network error' });
+    }
+
+    if (res.status !== 201) {
+        let error: ApiErrorResponse;
+        try {
+            error = await res.json();
+        } catch {
+            error = { code: res.status, message: 'Invalid error response' }
+        }
+        throw new ApiError(error);
+    }
+
+    return await res.json() as Job;
 }
