@@ -1,5 +1,6 @@
 import type { ApiErrorResponse, CreateJobOptions, CreateJobPayload, GetJobsParams, Job, JobListResponse } from "../types/job";
 import { ApiError } from "../errors/ApiError";
+import isValidApiError from "../utils/apiErrorPayload";
 
 export async function fetchJobs(params?: GetJobsParams): Promise<JobListResponse> {
     const searchParams = new URLSearchParams();
@@ -19,7 +20,14 @@ export async function fetchJobs(params?: GetJobsParams): Promise<JobListResponse
     if (res.status !== 200) {
         let error: ApiErrorResponse;
         try {
-            error = await res.json();
+            // Explicitly type as `unknown` (res.json() returns `any`) so TS enforces runtime narrowing before reading payload fields.
+            const raw: unknown = await res.json();
+            if (isValidApiError(raw)) {
+                // Trust `res.status` as the HTTP status source of truth; use the validated JSON body only for the error message.
+                error = { code: res.status, message: raw.message }
+            } else {
+                error = { code: res.status, message: 'Invalid error response' }
+            }
         } catch {
             error = { code: res.status, message: 'Invalid error response' }
         }
@@ -48,7 +56,13 @@ export async function createJob(payload: CreateJobPayload, options: CreateJobOpt
     if (res.status !== 201) {
         let error: ApiErrorResponse;
         try {
-            error = await res.json();
+            const raw: unknown = await res.json();
+
+            if (isValidApiError(raw)) {
+                error = { code: res.status, message: raw.message }
+            } else {
+                error = { code: res.status, message: 'Invalid error response' }
+            }
         } catch {
             error = { code: res.status, message: 'Invalid error response' }
         }

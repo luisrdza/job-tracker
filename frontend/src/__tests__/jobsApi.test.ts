@@ -161,19 +161,7 @@ describe('jobsApi', () => {
         }
     });
 
-    it('should call jobs POST endpoint correctly', async () => {
-        const postResponseBody: Job = {
-            "id": "6330a6d1-26b1-4744-84df-3f118a632741",
-            "title": "Test Title 6b070d612e537",
-            "company": "JobTracker Company",
-            "status": "DRAFT",
-            "salary_max": null,
-            "created_at": "2026-11-25T16:31:29+00:00",
-            "idempotency_key": "idempotencytestkey123"
-        };
-
-        mockFetch(201, postResponseBody);
-
+    describe('endpoint jobs POST method', () => {
         const payload: CreateJobPayload = {
             "title": "Test Title 6b070d612e537",
             "company": "JobTracker Company",
@@ -185,21 +173,114 @@ describe('jobsApi', () => {
             'idempotencyKey': 'idempotencytestkey123'
         }
 
-        const result = await createJob(payload, options);
+        it('should call jobs POST endpoint correctly', async () => {
+            const postResponseBody: Job = {
+                "id": "6330a6d1-26b1-4744-84df-3f118a632741",
+                "title": "Test Title 6b070d612e537",
+                "company": "JobTracker Company",
+                "status": "DRAFT",
+                "salary_max": null,
+                "created_at": "2026-11-25T16:31:29+00:00",
+                "idempotency_key": "idempotencytestkey123"
+            };
 
-        expect(globalThis.fetch).toHaveBeenCalledTimes(1);
-        // expect(globalThis.fetch).toHaveBeenCalledWith(
-        //     '/api/v1/jobs',
-        //     {
-        //         method: 'POST',
-        //         body: "{\"title\":\"Test Title 6b070d612e537\",\"company\":\"JobTracker Company\",\"status\":\"DRAFT\",\"salary_max\":null}",
-        //         headers: {
-        //             'Authorization': 'Bearer token123',
-        //             'Content-Type': 'application/json',
-        //             'Idempotency-Key': 'idempotencytestkey123'
-        //         }
-        //     }
-        // );
-        expect(result).toEqual(postResponseBody);
+            mockFetch(201, postResponseBody);
+
+            const result = await createJob(payload, options);
+
+            expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+            expect(globalThis.fetch).toHaveBeenCalledWith(
+                '/api/v1/jobs',
+                {
+                    method: 'POST',
+                    body: "{\"title\":\"Test Title 6b070d612e537\",\"company\":\"JobTracker Company\",\"status\":\"DRAFT\",\"salary_max\":null}",
+                    headers: {
+                        'Authorization': 'Bearer token123',
+                        'Content-Type': 'application/json',
+                        'Idempotency-Key': 'idempotencytestkey123'
+                    }
+                }
+            );
+            expect(result).toEqual(postResponseBody);
+        });
+
+        it.each([
+            [401, 'Unauthorized'],
+            [403, 'Forbidden'],
+            [409, 'Conflict'],
+            [422, 'Validation failed'],
+        ])('should throw an error when code is %s', async (code, message) => {
+            mockFetch(code, { code, message });
+            try {
+                await createJob(payload, options);
+                expect.unreachable();
+            } catch (e) {
+                // ApiError is a runtime class (survives Type Erasure), allowing `instanceof` narrowing in catch blocks without `as` casts.
+                expect(e).toBeInstanceOf(ApiError);
+                if (e instanceof ApiError) {
+                    expect(e.body).toEqual({
+                        code,
+                        message,
+                    });
+                }
+            }
+        });
+
+        it('should go to else when the body is not valid in POST jobs', async () => {
+            mockFetch(501, { unexpected: true });
+
+            try {
+                await createJob(payload, options);
+                expect.unreachable();
+            } catch (e) {
+                expect(e).toBeInstanceOf(ApiError);
+                if (e instanceof ApiError) {
+                    expect(e.body).toEqual({
+                        code: 501,
+                        message: 'Invalid error response',
+                    });
+                }
+            }
+        });
+
+        it('should throw ApiError on network failure', async () => {
+            vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(
+                new TypeError('Failed to fetch')
+            ));
+
+            try {
+                await createJob(payload, options);
+                expect.unreachable();
+            } catch (e) {
+                expect(e).toBeInstanceOf(ApiError);
+                if (e instanceof ApiError) {
+                    expect(e.body).toEqual({
+                        code: 0,
+                        message: 'Network error',
+                    });
+                }
+            }
+        });
+
+        it('should throw ApiError with fallback message when body is not JSON', async () => {
+            vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({
+                status: 502,
+                ok: false,
+                json: () => Promise.reject(new SyntaxError('Unexpected token < in JSON')),
+            }));
+
+            try {
+                await createJob(payload, options);
+                expect.unreachable();
+            } catch (e) {
+                expect(e).toBeInstanceOf(ApiError);
+                if (e instanceof ApiError) {
+                    expect(e.body).toEqual({
+                        code: 502,
+                        message: 'Invalid error response',
+                    });
+                }
+            }
+        });
     });
 });
